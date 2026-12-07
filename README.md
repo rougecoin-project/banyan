@@ -7,6 +7,7 @@ Banyan is a consumer banking app for RougeChain. It's built to feel like a mains
 ## What it does
 
 - **Accounts:** Dollar Account (qUSDC), XRGE Account, Bitcoin Holdings (qBTC), Ethereum Holdings (qETH) and the other tokens listed on RougeChain. USD values are estimated from on-chain AMM pools.
+- **Add money:** buy dollars with a debit or credit card through MoonPay. MoonPay delivers USDC on Base to the customer's personal deposit address, which can only forward into RougeBridge for that customer; the bridge credits qUSDC to the Dollar Account. Needs the signing service in [`server/moonpay`](server/moonpay/README.md) and a deployed DepositForwarderFactory. Without them the screen shows "coming soon".
 - **Pay & Transfer:** send any token, with a review step before signing. **Receive** shows a QR code and the account number. **Activity** has search, filters and CSV export.
 - **Security:** ML-DSA-65 (FIPS 204) signatures through the official `@rougechain/sdk`, with signatures bound to one chain ID. The account key is encrypted on the device (AES-256-GCM, PBKDF2-SHA256 with 600k rounds). The app also has a 24-word recovery phrase and auto sign-out.
 - **Themes:** Jade (default), Yin, Yang, Stone and Ocean, set under Security > Appearance.
