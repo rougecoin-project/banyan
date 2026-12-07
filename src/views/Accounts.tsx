@@ -48,7 +48,6 @@ export default function Accounts({ s, go }: { s: Session; go: (v: View, symbol?:
                   <div className="acct-sub">{a.subtitle}</div>
                 </div>
                 <div className="acct-bal">
-                  <div className="acct-label">Available</div>
                   <div className="big">{snap.offline ? "—" : a.symbol === "qUSDC" ? usd(a.balance) : usd(a.usd)}</div>
                   {!snap.offline && a.symbol !== "qUSDC" && <div className="sm">{fmtAmount(a.balance, a.symbol)}</div>}
                 </div>
