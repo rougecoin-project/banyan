@@ -31,6 +31,7 @@ export function isSandbox(cfg: Pick<Config, "publishableKey">): boolean {
   return cfg.publishableKey.startsWith("pk_test_");
 }
 
+/** MoonPay key checks (run only when MoonPay is configured). */
 export function configProblems(c: { publishableKey?: string; secretKey?: string; factories: Partial<Record<Network, FactoryRef>> }): string[] {
   const p: string[] = [];
   const pk = c.publishableKey ?? "";
@@ -38,8 +39,24 @@ export function configProblems(c: { publishableKey?: string; secretKey?: string;
   if (!/^pk_(test|live)_[A-Za-z0-9]+$/.test(pk)) p.push("MOONPAY_PUBLISHABLE_KEY must be a pk_test_… or pk_live_… key");
   if (!/^sk_(test|live)_[A-Za-z0-9]+$/.test(sk)) p.push("the MoonPay secret key must be an sk_test_… or sk_live_… key");
   if (pk.startsWith("pk_test_") !== sk.startsWith("sk_test_")) p.push("the publishable and secret keys must be from the same MoonPay environment");
-  if (!c.factories.mainnet && !c.factories.testnet) p.push("set ONRAMP_FACTORY_MAINNET and/or ONRAMP_FACTORY_TESTNET (DepositForwarderFactory addresses)");
   return p;
+}
+
+export function factoryMissing(factories: Partial<Record<Network, FactoryRef>>): boolean {
+  return !factories.mainnet && !factories.testnet;
+}
+
+/** A public IP for Coinbase's clientIp; private, loopback and malformed addresses are refused. */
+export function isPublicIp(ip: string | null): ip is string {
+  if (!ip) return false;
+  const v4 = ip.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    if ([v4[1], v4[2], v4[3], v4[4]].some((x) => Number(x) > 255)) return false;
+    return !(a === 10 || a === 127 || a === 0 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127) || a >= 224);
+  }
+  const l = ip.toLowerCase();
+  return l.includes(":") && !(l === "::1" || l === "::" || l.startsWith("fe80:") || l.startsWith("fc") || l.startsWith("fd"));
 }
 
 export function parseFactory(v: string | undefined): FactoryRef | undefined {
@@ -52,15 +69,17 @@ export function parseUsd(v: unknown): string | null {
   return n >= MIN_USD && n <= MAX_USD ? n.toFixed(2) : null;
 }
 
-export type SessionRequest = { network: Network; recipient: string; refundTo: string; amountUsd: string };
+export type Provider = "moonpay" | "coinbase";
+export type SessionRequest = { provider: Provider; network: Network; recipient: string; refundTo: string; amountUsd: string };
 
 export function parseRequest(body: unknown): SessionRequest | null {
   const b = body as Record<string, unknown> | null;
   if (!b || typeof b !== "object") return null;
   const network = b.network === "mainnet" || b.network === "testnet" ? b.network : null;
+  const provider = b.provider === undefined || b.provider === "moonpay" ? "moonpay" : b.provider === "coinbase" ? "coinbase" : null;
   const amountUsd = parseUsd(b.amountUsd);
-  if (!network || !amountUsd || !isRecipient(b.recipient) || !isEvmAddress(b.refundTo)) return null;
-  return { network, recipient: b.recipient, refundTo: b.refundTo.toLowerCase(), amountUsd };
+  if (!provider || !network || !amountUsd || !isRecipient(b.recipient) || !isEvmAddress(b.refundTo)) return null;
+  return { provider, network, recipient: b.recipient, refundTo: b.refundTo.toLowerCase(), amountUsd };
 }
 
 /** MoonPay URL signing: base64 HMAC-SHA256 of the query string, including the leading "?". */
