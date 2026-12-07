@@ -709,3 +709,20 @@ body { -webkit-font-smoothing: antialiased; font-feature-settings: "cv11", "ss01
   .page { padding-top: 12px; }
 }
 .acct-sub, .acct-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Add money (MoonPay card purchases) */
+.amount-wrap .usd-sign { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 22px; font-weight: 600; color: var(--ink-3); }
+.input.amount-usd { width: 100%; padding-left: 32px; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.preset-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.pay-method { display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--white, #fff); }
+.checkout-frame { display: block; width: 100%; height: 640px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.checkout-demo { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--ink-2); height: 360px; }
+@media (max-width: 640px) { .checkout-frame { height: 72vh; } .checkout-demo { height: 300px; } }
+/* Three hero actions (Add money, Send, Receive) */
+.total .actions .btn { white-space: nowrap; }
+@media (max-width: 1023px) {
+  .total .actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .total .actions .btn { min-width: 0; padding: 11px 6px; font-size: 14px; gap: 6px; }
+}
+@media (max-width: 420px) { .total .actions .btn svg { display: none; } }
+.badge { white-space: nowrap; }

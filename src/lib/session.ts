@@ -9,4 +9,4 @@ export interface Session {
   snapshot: Snapshot | null;
 }
 
-export type View = "accounts" | "transfer" | "receive" | "activity" | "security" | "harbor";
+export type View = "accounts" | "transfer" | "receive" | "activity" | "security" | "harbor" | "addmoney";

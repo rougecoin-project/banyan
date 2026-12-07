@@ -7,12 +7,16 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test server/moonpay/lib.test.ts",
+    "moonpay": "node server/moonpay/server.ts"
   },
   "dependencies": {
+    "@noble/curves": "^2.5.0",
     "@noble/hashes": "^2.5.0",
     "@noble/post-quantum": "^0.5.4",
     "@rougechain/sdk": "^1.16.0",
+    "@scure/bip32": "^2.4.0",
     "@scure/bip39": "^2.4.0",
     "@types/qrcode": "^1.5.6",
     "lucide-react": "^1.88.0",

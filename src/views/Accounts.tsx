@@ -1,4 +1,4 @@
-import { Anchor, ArrowDownLeft, ArrowUpRight, CheckCircle2, ChevronRight, ShieldCheck } from "lucide-react";
+import { Anchor, ArrowDownLeft, ArrowUpRight, CheckCircle2, ChevronRight, Plus, ShieldCheck } from "lucide-react";
 import { lastFour, usd, fmtAmount } from "../lib/data";
 import type { Session, View } from "../lib/session";
 import { AcctIcon, TxRow, YinYang } from "../components/ui";
@@ -33,6 +33,7 @@ export default function Accounts({ s, go }: { s: Session; go: (v: View, symbol?:
               <div className="small" style={{ opacity: 0.75, marginTop: 4 }}>{snap.offline ? "Balances unavailable while offline" : `Across ${snap.accounts.length} accounts · estimated value`}</div>
             </div>
             <div className="actions" data-tour="actions">
+              <button className="btn btn-secondary" onClick={() => go("addmoney")}><Plus size={16} /> Add money</button>
               <button className="btn btn-secondary" onClick={() => go("transfer")}><ArrowUpRight size={16} /> Send</button>
               <button className="btn btn-secondary" onClick={() => go("receive")}><ArrowDownLeft size={16} /> Receive</button>
             </div>

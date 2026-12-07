@@ -8,6 +8,7 @@ import Receive from "./views/Receive";
 import ActivityView from "./views/Activity";
 import Security, { getAutoLock } from "./views/Security";
 import Harbor from "./views/Harbor";
+import AddMoney from "./views/AddMoney";
 import { demoSnapshot, loadLive, offlineSnapshot } from "./lib/data";
 import { DASHBOARD_TOUR, Tour, tourDone } from "./components/Tour";
 import { getNetwork, NETWORKS } from "./lib/network";
@@ -149,6 +150,7 @@ export default function App() {
           {view === "receive" && <Receive s={s} />}
           {view === "activity" && <ActivityView key={focus ?? "all"} s={s} initial={focus} />}
           {view === "harbor" && <Harbor s={s} />}
+          {view === "addmoney" && <AddMoney s={s} go={go} />}
           {view === "security" && <Security s={s} go={go} signOut={signOut} onNetwork={() => { setS({ ...s, snapshot: null }); refresh({ ...s, snapshot: null }); }} />}
         </main>
       )}
