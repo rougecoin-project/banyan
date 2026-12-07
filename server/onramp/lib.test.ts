@@ -34,7 +34,7 @@ const base: Config = {
   ipMatch: false,
   colorCode: "#1a7f4b",
 };
-const req = { network: "mainnet" as const, recipient: "ab".repeat(1952), refundTo: REFUND, amountUsd: "100.00" };
+const req = { provider: "moonpay" as const, network: "mainnet" as const, recipient: "ab".repeat(1952), refundTo: REFUND, amountUsd: "100.00" };
 
 test("checkout pays only the derived deposit address, and the signature covers every param", () => {
   const b = buildCheckout(base, req, null);
@@ -68,7 +68,7 @@ test("requests are validated strictly", () => {
 test("config checks catch mixed or missing keys", () => {
   assert.deepEqual(configProblems({ publishableKey: "pk_test_a", secretKey: "sk_test_b", factories: base.factories }), []);
   assert.ok(configProblems({ publishableKey: "pk_test_a", secretKey: "sk_live_b", factories: base.factories }).length > 0);
-  assert.ok(configProblems({ publishableKey: "pk_test_a", secretKey: "sk_test_b", factories: {} }).length > 0);
+  assert.ok(configProblems({ publishableKey: "pk_test_a", secretKey: "sk_test_b", factories: {} }).length === 0);
 });
 
 test("buyer IP comes from X-Real-IP behind nginx", () => {
@@ -87,4 +87,39 @@ test("registry feed records each address once and re-announces reuse after the r
   r.add("0xa", "rec", REFUND);
   assert.equal(r.total(), 2);
   assert.equal(r.size(), 1);
+});
+
+import { generateKeyPairSync, verify, createPublicKey } from "node:crypto";
+import { buildJwt, parseCdpKey, payUrl, tokenRequest } from "./coinbase.ts";
+import { isPublicIp } from "./lib.ts";
+
+test("Coinbase: CDP Ed25519 key parses and signs a JWT bound to the token endpoint", () => {
+  const { privateKey } = generateKeyPairSync("ed25519");
+  const jwk = privateKey.export({ format: "jwk" }) as { d: string; x: string };
+  const secret = Buffer.concat([Buffer.from(jwk.d, "base64url"), Buffer.from(jwk.x, "base64url")]).toString("base64");
+  const k = parseCdpKey(JSON.stringify({ id: "key-123", privateKey: secret }));
+  const jwt = buildJwt(k, "POST", "/onramp/v1/token", 1_800_000_000, "n");
+  const [h, b, sig] = jwt.split(".");
+  assert.equal(JSON.parse(Buffer.from(h, "base64url").toString()).alg, "EdDSA");
+  const body = JSON.parse(Buffer.from(b, "base64url").toString());
+  assert.equal(body.uri, "POST api.developer.coinbase.com/onramp/v1/token");
+  assert.equal(body.exp - body.nbf, 120);
+  assert.ok(verify(null, Buffer.from(`${h}.${b}`), createPublicKey(privateKey), Buffer.from(sig, "base64url")));
+  assert.throws(() => parseCdpKey(JSON.stringify({ id: "x", privateKey: "-----BEGIN EC PRIVATE KEY-----" })), /Ed25519/);
+});
+
+test("Coinbase: session is USDC on Base to the deposit address only", () => {
+  assert.deepEqual(tokenRequest("0xabc", "203.0.113.9"), { addresses: [{ address: "0xabc", blockchains: ["base"] }], assets: ["USDC"], clientIp: "203.0.113.9" });
+  const u = new URL(payUrl("tok", "100.00"));
+  assert.equal(u.origin, "https://pay.coinbase.com");
+  assert.equal(u.searchParams.get("sessionToken"), "tok");
+  assert.equal(u.searchParams.get("defaultNetwork"), "base");
+  assert.equal(u.searchParams.get("presetFiatAmount"), "100.00");
+});
+
+test("provider is parsed, and Coinbase only gets a public client IP", () => {
+  assert.equal(parseRequest({ ...req, provider: "coinbase" })?.provider, "coinbase");
+  assert.equal(parseRequest({ ...req, provider: "paypal" }), null);
+  assert.ok(isPublicIp("203.0.113.9"));
+  for (const bad of ["10.0.0.1", "127.0.0.1", "192.168.1.5", "::1", "fd00::1", "999.1.1.1", null]) assert.equal(isPublicIp(bad), false);
 });

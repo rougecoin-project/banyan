@@ -8,8 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "node --test server/moonpay/lib.test.ts",
-    "moonpay": "node server/moonpay/server.ts"
+    "test": "node --test server/onramp/lib.test.ts",
+    "onramp": "node server/onramp/server.ts"
   },
   "dependencies": {
     "@noble/curves": "^2.5.0",

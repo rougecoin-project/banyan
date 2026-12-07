@@ -1,9 +1,17 @@
-# MoonPay signing service
+# On-ramp service (Coinbase, MoonPay, manual USDC deposits)
 
-Signs MoonPay checkout URLs for Banyan's **Add money** screen. It never touches money, cards or
-customer accounts (MoonPay does). It only builds a checkout that can deliver **USDC on Base**
-(`usdc_base`) to one address, the customer's personal deposit address, and signs it with the
-MoonPay secret key, which never reaches the browser.
+Backs Banyan's **Add money** screen. It never touches money, cards or customer accounts. It only
+creates checkouts that can deliver **USDC on Base** to one address, the customer's personal
+deposit address:
+
+- **Coinbase Onramp**: a single-use session token from the CDP API (`POST /onramp/v1/token`,
+  Ed25519 JWT), locked to USDC on Base at the deposit address. Opens in a new tab. Mainnet only.
+- **MoonPay**: a server-built `usdc_base` checkout URL signed with the MoonPay secret key.
+  Embedded in the page.
+- **Manual**: the customer sends USDC on Base from any wallet or exchange. The service only
+  registers the address so the sweeper watches it.
+
+Each provider is optional. Provider secrets never reach the browser.
 
 ## How money reaches the Dollar Account
 
@@ -28,21 +36,22 @@ Node 22.18+ (runs the TypeScript directly), from the repo root after `npm ci`:
 MOONPAY_PUBLISHABLE_KEY=pk_test_... \
 MOONPAY_SECRET_FILE=/run/secrets/moonpay-secret \
 ONRAMP_FACTORY_MAINNET=0x... \
-MOONPAY_ALLOWED_ORIGINS=https://banyan.rougechain.io \
+ONRAMP_ALLOWED_ORIGINS=https://banyan.rougechain.io \
 STATE_DIRECTORY=/var/lib/banyan-moonpay \
-node server/moonpay/server.ts
+node server/onramp/server.ts
 ```
 
 | Variable | Meaning |
 |---|---|
-| `MOONPAY_PUBLISHABLE_KEY` | `pk_test_…` (sandbox) or `pk_live_…` |
+| `MOONPAY_PUBLISHABLE_KEY` | `pk_test_…` (sandbox) or `pk_live_…`. Unset = MoonPay off |
+| Coinbase CDP key | the downloaded CDP Secret API key JSON (`{"id","privateKey"}`, **Ed25519**): file `$CREDENTIALS_DIRECTORY/cdp-key`, or `COINBASE_CDP_KEY_FILE`, or `COINBASE_CDP_KEY`. Unset = Coinbase off |
 | secret key | file `$CREDENTIALS_DIRECTORY/moonpay-secret` (systemd `LoadCredential=`), or `MOONPAY_SECRET_FILE`, or `MOONPAY_SECRET_KEY`. Must match the publishable key's environment. |
 | `ONRAMP_FACTORY_MAINNET` / `_TESTNET` | DepositForwarderFactory on Base / Base Sepolia |
-| `MOONPAY_ALLOWED_ORIGINS` | comma-separated; default `https://banyan.rougechain.io` |
+| `ONRAMP_ALLOWED_ORIGINS` | comma-separated; default `https://banyan.rougechain.io` |
 | `MOONPAY_IP_MATCH` | send `allowedIpAddress` (required by MoonPay to go live). Default: on for live keys |
-| `MOONPAY_TRUST_PROXY` | read the buyer IP from `X-Real-IP` (default `true`; set by nginx) |
+| `ONRAMP_TRUST_PROXY` | read the buyer IP from `X-Real-IP` (default `true`; set by nginx) |
 | `MOONPAY_REDIRECT_URL` | optional page MoonPay returns to |
-| `MOONPAY_PORT` | default `5320`, loopback only |
+| `ONRAMP_PORT` | default `5320`, loopback only |
 | `STATE_DIRECTORY` | where `deposits.jsonl` (the sweeper feed) is kept |
 
 Live keys are refused for the testnet network, so real money is never pointed at an address
@@ -51,7 +60,7 @@ derived from the Base Sepolia factory.
 ### nginx
 
 ```nginx
-location /api/moonpay/ {
+location /api/onramp/ {
   proxy_pass http://127.0.0.1:5320;
   proxy_set_header X-Real-IP $remote_addr;
 }
