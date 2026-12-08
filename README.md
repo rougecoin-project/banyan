@@ -19,10 +19,12 @@ Banyan is a consumer banking app for RougeChain. It's built to feel like a mains
 
 ```bash
 npm install
-npm run dev          # local dev server
+npm run dev          # local dev server: landing page at /, app at /app/
 npm run build        # production build -> dist/
-npx vite build -c vite.single.config.ts   # one self-contained HTML file -> dist-single/index.html
+npx vite build -c vite.single.config.ts   # one self-contained HTML file -> dist-single/app/index.html
 ```
+
+The site has two pages: the marketing landing page (`index.html`, images in `public/landing/`) at `/`, and the app (`app/index.html`) at `/app/`. The web app manifest keeps `id: "/"` so installed copies stay the same app, and opens at `/app/`; an installed copy that still opens `/` is sent on to `/app/`.
 
 "Take a tour with sample data" on the welcome screen runs demo mode, which makes no network calls.
 
