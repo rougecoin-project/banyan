@@ -1,4 +1,5 @@
-import { Anchor, ArrowDownLeft, ArrowUpRight, CheckCircle2, ChevronRight, Plus, ShieldCheck } from "lucide-react";
+import { Anchor, ArrowDownLeft, ArrowUpRight, CheckCircle2, ChevronRight, CreditCard, Plus, ShieldCheck } from "lucide-react";
+import { cardPreview } from "../lib/features";
 import { lastFour, usd, fmtAmount } from "../lib/data";
 import type { Session, View } from "../lib/session";
 import { AcctIcon, TxRow, YinYang } from "../components/ui";
@@ -80,6 +81,15 @@ export default function Accounts({ s, go }: { s: Session; go: (v: View, symbol?:
             </div>
             <button className="btn btn-secondary btn-block" style={{ marginTop: 14 }} onClick={() => go("security")}>Open Security Center</button>
           </div>
+
+          {cardPreview(s) && (
+            <button className="card-promo" onClick={() => go("card")}>
+              <div className="card-hero-badge"><CreditCard size={13} /> Banyan Card · Preview</div>
+              <div className="harbor-promo-title">Spend your dollars anywhere</div>
+              <div className="harbor-promo-text">A Visa debit card that spends from a wallet only you control.</div>
+              <span className="harbor-promo-cta">See how it works <ChevronRight size={16} /></span>
+            </button>
+          )}
 
           <button className="harbor-promo" onClick={() => go("harbor")}>
             <div className="harbor-badge"><Anchor size={13} /> Harbor</div>

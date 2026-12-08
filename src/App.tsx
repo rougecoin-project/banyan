@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Wallet } from "@rougechain/sdk";
-import { Anchor, ArrowLeftRight, Download, Home, List, LogOut, Shield } from "lucide-react";
+import { Anchor, ArrowLeftRight, CreditCard, Download, Home, List, LogOut, Shield } from "lucide-react";
 import Welcome, { BrandMark } from "./views/Welcome";
 import Accounts from "./views/Accounts";
 import Transfer from "./views/Transfer";
@@ -9,6 +9,8 @@ import ActivityView from "./views/Activity";
 import Security, { getAutoLock } from "./views/Security";
 import Harbor from "./views/Harbor";
 import AddMoney from "./views/AddMoney";
+import Card from "./views/Card";
+import { cardPreview } from "./lib/features";
 import { demoSnapshot, loadLive, offlineSnapshot } from "./lib/data";
 import { DASHBOARD_TOUR, Tour, tourDone } from "./components/Tour";
 import { getNetwork, NETWORKS } from "./lib/network";
@@ -103,6 +105,14 @@ export default function App() {
             return <button key={n.id} className={view === n.id ? "active" : ""} onClick={() => go(n.id)}><I size={19} />{n.label}</button>;
           })}
         </nav>
+        {cardPreview(s) && (
+          <>
+            <div className="side-section">Preview</div>
+            <nav className="side-nav">
+              <button className={view === "card" ? "active" : ""} onClick={() => go("card")}><CreditCard size={19} />Banyan Card</button>
+            </nav>
+          </>
+        )}
         <div className="side-section">Business</div>
         <nav className="side-nav">
           <button className={view === "harbor" ? "active" : ""} onClick={() => go("harbor")}><Anchor size={19} />Harbor</button>
@@ -151,6 +161,7 @@ export default function App() {
           {view === "activity" && <ActivityView key={focus ?? "all"} s={s} initial={focus} />}
           {view === "harbor" && <Harbor s={s} />}
           {view === "addmoney" && <AddMoney s={s} go={go} />}
+          {view === "card" && cardPreview(s) && <Card s={s} />}
           {view === "security" && <Security s={s} go={go} signOut={signOut} onNetwork={() => { setS({ ...s, snapshot: null }); refresh({ ...s, snapshot: null }); }} />}
         </main>
       )}
