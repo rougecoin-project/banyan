@@ -27,10 +27,9 @@ export const PRESETS_USD = [50, 100, 250] as const;
 
 const env = import.meta.env as Record<string, string | undefined>;
 
-/** Banyan's on-ramp service (server/onramp). Unset: adding money is not set up in this build. */
-export function signerUrl(): string | null {
-  const u = (env.VITE_ONRAMP_SERVICE_URL ?? "").trim().replace(/\/+$/, "");
-  return u || null;
+/** Banyan's on-ramp API. Default: the Netlify Function on the same site (netlify/functions/onramp.ts). */
+export function signerUrl(): string {
+  return (env.VITE_ONRAMP_SERVICE_URL ?? "").trim().replace(/\/+$/, "") || "/api/onramp";
 }
 
 export type Provider = "coinbase" | "moonpay";
@@ -39,10 +38,8 @@ export interface OnrampHealth { providers: Provider[]; moonpaySandbox: boolean |
 
 /** Which providers the service has turned on. null when the service can't be reached. */
 export async function fetchHealth(): Promise<OnrampHealth | null> {
-  const base = signerUrl();
-  if (!base) return null;
   try {
-    const r = await fetch(`${base}/health`, { signal: AbortSignal.timeout(8000) });
+    const r = await fetch(`${signerUrl()}/health`, { signal: AbortSignal.timeout(8000) });
     if (!r.ok) return null;
     const j = (await r.json()) as Record<string, unknown>;
     const providers = Array.isArray(j.providers) ? j.providers.filter((p): p is Provider => p === "coinbase" || p === "moonpay") : [];
@@ -60,7 +57,7 @@ export function depositFactory(network: NetworkId): FactoryRef | null {
 }
 
 export function onrampReady(network: NetworkId): boolean {
-  return !!signerUrl() && !!depositFactory(network);
+  return !!depositFactory(network);
 }
 
 /**
@@ -110,7 +107,7 @@ async function post(path: string, payload: Record<string, string>): Promise<Reco
 
 function checkInputs(network: NetworkId, recipient: string, refundTo: string) {
   const ref = depositFactory(network);
-  if (!signerUrl() || !ref) throw new Error("Adding money isn't set up yet.");
+  if (!ref) throw new Error("Adding money isn't set up yet.");
   if (!isRecipient(recipient) || !isEvmAddress(refundTo)) throw new Error("Your account details look wrong. Sign out and back in, then try again.");
   return depositAddress(ref, recipient, refundTo);
 }

@@ -28,7 +28,28 @@ Each provider is optional. Provider secrets never reach the browser.
 Funds at a deposit address can only go into RougeBridge for that customer, or back to the
 customer's refund address. No key held by Banyan can move them.
 
-## Run
+## Run on Netlify (default)
+
+`netlify/functions/onramp.ts` runs this API as a Netlify Function on the same site as the app,
+at `/api/onramp/*`. The app calls it there by default, so no separate server, nginx or CORS setup
+is needed. Deposit addresses are kept in Netlify Blobs.
+
+Set these in **Netlify > Site configuration > Environment variables**. Mark the keys as secret
+and scope them to Functions:
+
+| Variable | Value |
+|---|---|
+| `ONRAMP_FACTORY_MAINNET` | DepositForwarderFactory address on Base. Also set `VITE_ONRAMP_FACTORY_MAINNET` to the same value (the app reads it at build time). |
+| `COINBASE_CDP_KEY` | the whole CDP Secret API key JSON, on one line: `{"id":"…","privateKey":"…"}` (Ed25519). Turns Coinbase on. |
+| `MOONPAY_PUBLISHABLE_KEY`, `MOONPAY_SECRET_KEY` | turns MoonPay on |
+| `ONRAMP_FEED_SECRET` | a long random string (32+ characters). The deposit sweeper reads `https://banyan.rougechain.io/api/onramp-feed/<secret>/internal/deposits`, so set its `ONRAMP_SERVICE_URL` to `https://banyan.rougechain.io/api/onramp-feed/<secret>`. |
+
+Redeploy after changing them. `GET /api/onramp/health` shows which options are on.
+
+The buyer's IP (for Coinbase's `clientIp` and MoonPay's IP matching) comes from Netlify's
+connection info, which clients can't forge.
+
+## Run on your own server (alternative)
 
 Node 22.18+ (runs the TypeScript directly), from the repo root after `npm ci`:
 
@@ -71,7 +92,7 @@ Never proxy `/internal/`.
 ### Sweeper
 
 The sweeper reads deposit addresses from one service. Run a second sweeper instance for Banyan
-with `ONRAMP_SERVICE_URL=http://127.0.0.1:5320`, the same `ONRAMP_FACTORY` and
+with `ONRAMP_SERVICE_URL` pointing here (on Netlify: the feed URL above; on a server: `http://127.0.0.1:5320`), the same `ONRAMP_FACTORY` and
 `ROUGE_BRIDGE_ADDRESS`, and its own gas key. `GET /internal/deposits` here uses the same format
 as the rougechain-node on-ramp service.
 

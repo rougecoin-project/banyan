@@ -123,3 +123,53 @@ test("provider is parsed, and Coinbase only gets a public client IP", () => {
   assert.ok(isPublicIp("203.0.113.9"));
   for (const bad of ["10.0.0.1", "127.0.0.1", "192.168.1.5", "::1", "fd00::1", "999.1.1.1", null]) assert.equal(isPublicIp(bad), false);
 });
+
+import { handle, type Service } from "./handler.ts";
+
+function svc(overrides: Partial<Service> = {}): Service {
+  const events: unknown[] = [];
+  return {
+    factories: { mainnet: factoryRef("0x1111111111111111111111111111111111111111") },
+    moonpay: { ...base, factories: { mainnet: factoryRef("0x1111111111111111111111111111111111111111") } },
+    coinbase: null,
+    origins: new Set(["https://banyan.rougechain.io"]),
+    watched: "mainnet",
+    registry: { add: async (address, recipient, refundTo) => { events.push({ t: 1, address, recipient, refundTo }); return true; }, feed: async (from) => ({ total: events.length, entries: events.slice(from) }) },
+    limiter: () => true,
+    ...overrides,
+  };
+}
+const R = (o: Partial<Parameters<typeof handle>[1]>) => ({ method: "POST", path: "/api/onramp/session", query: new URLSearchParams(), origin: "https://banyan.rougechain.io", selfOrigin: null, ip: "203.0.113.9", body: "", internal: false, ...o });
+
+test("handler: manual deposit address is registered and shows up in the internal feed only", async () => {
+  const s = svc();
+  const r = await handle(s, R({ path: "/api/onramp/deposit-address", body: JSON.stringify({ network: "mainnet", recipient: req.recipient, refundTo: REFUND }) }));
+  assert.equal(r.status, 200);
+  assert.equal(JSON.parse(r.body).depositAddress, depositAddress(s.factories.mainnet!, req.recipient, REFUND));
+  assert.equal((await handle(s, R({ method: "GET", path: "/api/onramp-feed/x/internal/deposits" }))).status, 404);
+  const feed = JSON.parse((await handle(s, R({ method: "GET", path: "/api/onramp-feed/x/internal/deposits", internal: true }))).body);
+  assert.equal(feed.total, 1);
+});
+
+test("handler: origin rules, same-origin allowed, unknown refused", async () => {
+  const s = svc();
+  const body = JSON.stringify(req);
+  assert.equal((await handle(s, R({ body, origin: "https://evil.example" }))).status, 403);
+  assert.equal((await handle(s, R({ body, origin: "https://deploy-preview-6--banyan-bank.netlify.app", selfOrigin: "https://deploy-preview-6--banyan-bank.netlify.app" }))).status, 200);
+});
+
+test("handler: Coinbase session uses the deposit address and the buyer IP", async () => {
+  const { privateKey } = generateKeyPairSync("ed25519");
+  const jwk = privateKey.export({ format: "jwk" }) as { d: string; x: string };
+  const coinbase = parseCdpKey(JSON.stringify({ id: "k", privateKey: Buffer.concat([Buffer.from(jwk.d, "base64url"), Buffer.from(jwk.x, "base64url")]).toString("base64") }));
+  let sent: { url: string; body: unknown } | null = null;
+  const fetchImpl = (async (url: string, init: RequestInit) => { sent = { url, body: JSON.parse(String(init.body)) }; return new Response(JSON.stringify({ token: "tok123" })); }) as unknown as typeof fetch;
+  const s = svc({ coinbase, fetchImpl });
+  const r = await handle(s, R({ body: JSON.stringify({ ...req, provider: "coinbase" }) }));
+  assert.equal(r.status, 200);
+  const out = JSON.parse(r.body);
+  assert.equal(new URL(out.url).searchParams.get("sessionToken"), "tok123");
+  assert.equal(sent!.url, "https://api.developer.coinbase.com/onramp/v1/token");
+  assert.deepEqual(sent!.body, { addresses: [{ address: out.depositAddress, blockchains: ["base"] }], assets: ["USDC"], clientIp: "203.0.113.9" });
+  assert.equal((await handle(s, R({ body: JSON.stringify({ ...req, provider: "coinbase" }), ip: "10.0.0.2" }))).status, 400);
+});
